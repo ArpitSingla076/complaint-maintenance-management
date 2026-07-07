@@ -25,6 +25,11 @@ connectDB();
 const app = express();
 const httpServer = http.createServer(app);
 
+// Render (and most PaaS hosts) sit behind a reverse proxy that terminates HTTPS
+// and forwards plain HTTP internally. Without this, Express thinks every request
+// is insecure, and secure:true cookies silently never get set.
+app.set('trust proxy', 1);
+
 // Make Socket.io available to controllers via req.app.get('io') if ever needed
 initSocket(httpServer);
 

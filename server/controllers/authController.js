@@ -7,7 +7,11 @@ const sendEmail = require('../utils/sendEmail');
 const REFRESH_COOKIE_OPTIONS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
-  sameSite: 'strict',
+  // Frontend (Vercel) and backend (Render) live on different domains in production,
+  // so the cookie needs sameSite: 'none' to be sent cross-site. That requires
+  // secure: true (HTTPS only), which Render provides automatically.
+  // Locally, frontend/backend are on different ports but same-site enough for 'lax'.
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 };
 
