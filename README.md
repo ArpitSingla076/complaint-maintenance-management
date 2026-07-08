@@ -4,7 +4,7 @@ A full MERN-stack platform for colleges, hostels, offices, apartment societies, 
 digitally manage maintenance complaints — replacing phone calls, WhatsApp threads, and paper
 registers with a tracked, real-time workflow.
 
-**Live demo:** _add your Vercel URL here_
+**Live demo:** https://complaint-maintenance-management.vercel.app/login
 **Backend API:** _add your Render URL here_
 
 > Note: the backend is hosted on Render's free tier, which spins down after 15 minutes of
