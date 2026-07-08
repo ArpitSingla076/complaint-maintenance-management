@@ -4,14 +4,22 @@ A full MERN-stack platform for colleges, hostels, offices, apartment societies, 
 digitally manage maintenance complaints — replacing phone calls, WhatsApp threads, and paper
 registers with a tracked, real-time workflow.
 
+**Live demo:** _add your Vercel URL here_
+**Backend API:** _add your Render URL here_
+
+> Note: the backend is hosted on Render's free tier, which spins down after 15 minutes of
+> inactivity. The first request after a period of inactivity can take 30–50 seconds to respond
+> while it wakes back up — this is expected, not a bug.
+
 ## Roles
 - **User** — submits complaints (with photos), tracks status in real time, gets notified, leaves feedback after resolution.
 - **Technician** — sees assigned tasks, accepts them, posts progress notes, uploads completion photos, marks resolved.
 - **Admin** — manages users/technicians, views all complaints, assigns technicians, sets priority, views analytics, exports CSV reports.
 
 ## Stack
-**Backend:** Node.js, Express, MongoDB/Mongoose, JWT (access + refresh), Cloudinary, Socket.io, Nodemailer, Multer
+**Backend:** Node.js, Express, MongoDB/Mongoose, JWT (access + refresh), Cloudinary, Socket.io, Brevo (transactional email API), Multer
 **Frontend:** React (Vite), React Router, Context API, Axios, Socket.io-client, Recharts, Tailwind CSS, lucide-react
+**Deployment:** Vercel (frontend) + Render (backend) + MongoDB Atlas
 
 ---
 
@@ -25,11 +33,11 @@ complaint-management-system/
 │   ├── controllers/             auth, users, complaints, technician, analytics, notifications
 │   ├── routes/
 │   ├── middleware/              JWT auth, RBAC, multer upload, error handler
-│   ├── utils/                   token generation, email sending, notification helper
+│   ├── utils/                   token generation, Brevo email helper, notification helper
 │   └── server.js
 └── client/                    React app (Vite)
     └── src/
-        ├── components/          DashboardLayout, ComplaintTicket, StatusPill, ProtectedRoute
+        ├── components/          DashboardLayout, ComplaintTicket, StatusPill, StatCard, EmptyState, ProtectedRoute
         ├── context/              AuthContext (session, login/register/logout, socket lifecycle)
         ├── services/             api.js (axios + auto token refresh), socket.js
         └── pages/
@@ -41,7 +49,7 @@ complaint-management-system/
 
 ---
 
-## Setup
+## Local setup
 
 ### 1. Backend
 
@@ -55,7 +63,7 @@ Fill in `.env`:
 - `MONGO_URI` — local MongoDB or a free MongoDB Atlas cluster
 - `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` — any long random strings
 - Cloudinary credentials (free tier at cloudinary.com) — needed for image uploads
-- SMTP credentials — a Gmail account with an **app password** works for dev (regular password won't work with 2FA)
+- `BREVO_API_KEY` / `EMAIL_FROM_NAME` / `EMAIL_FROM_ADDRESS` — free account at brevo.com; verify your sender email address (single-sender verification, no domain/DNS needed) and generate an API key under Settings → SMTP & API
 
 ```bash
 npm run dev
@@ -83,13 +91,24 @@ App runs on `http://localhost:5173`.
    // In mongo shell / Compass, after registering a normal user, promote them:
    db.users.updateOne({ email: "you@example.com" }, { $set: { role: "admin" } })
    ```
-4. Log in as that admin → go to **Users & Technicians** → create a technician account (this sends them a welcome email with their temp password, if SMTP is configured).
+4. Log in as that admin → go to **Users & Technicians** → create a technician account.
 5. As admin, open the pending complaint → **Assign technician**.
 6. Log in as the technician → accept the task → post a progress update → upload completion photos → mark resolved.
 7. Log back in as the original user → the complaint now shows "resolved" in real time (Socket.io push, no refresh needed) → leave a star rating + comment.
 8. Back on the admin side, check **Analytics** for the charts and **All Complaints** → **Export CSV report**.
 
 ---
+
+## Deployment
+
+Deployed as two separate services:
+- **Frontend → Vercel**: root directory set to `client`, build command `npm run build`, output `dist`. Environment variables `VITE_API_URL` and `VITE_SOCKET_URL` point at the Render backend.
+- **Backend → Render**: root directory set to `server`, build command `npm install`, start command `npm start`. `CLIENT_URL` env var points at the exact Vercel URL (with `https://`, no trailing slash) so CORS and cookies work.
+- **Database → MongoDB Atlas** free tier.
+
+Two production-only details that matter here and are already handled in the code:
+- The refresh-token cookie uses `sameSite: 'none'` + `secure: true` in production, since frontend and backend live on different domains (cross-site cookies require this combination).
+- Express is configured with `app.set('trust proxy', 1)` so it correctly detects HTTPS behind Render's reverse proxy — without this, secure cookies silently never get set.
 
 ## Design notes
 The UI leans into an "operations control room" feel rather than a generic dashboard template:
@@ -107,6 +126,6 @@ and distinct from prose.
 ## Known limitations / good next steps
 - No automated test suite yet (Jest + Supertest for API, React Testing Library for client would be the natural additions).
 - No pagination UI on the frontend lists yet (backend already supports `page`/`limit` params).
-- No password reset flow (forgot-password email + token) — straightforward to add on top of the existing Nodemailer setup.
+- No password reset flow (forgot-password email + token) — straightforward to add on top of the existing Brevo integration.
+- Render's free tier cold-starts after inactivity (see note at the top); a paid tier or an uptime-ping service removes this.
 - Rate limiting is currently only applied to `/api/auth`; consider extending to complaint creation if abuse becomes a concern.
-- For production, put the app behind HTTPS (required for secure cookies) and set `NODE_ENV=production`.
